@@ -82,6 +82,8 @@ func main() {
 		GroupsOU:      "ou=groups,dc=vodolaz095,dc=ru",
 
 		TTL: 10 * time.Second,
+
+		DropLDAPEntry: false, // helps with errors like this one `securecookie: the value is too long: 4200`
 	})
 	if err != nil {
 		log.Fatalf("%s : while initializing ldap4gin authenticator", err)
@@ -120,9 +122,13 @@ func main() {
 		}
 		// We can extract extra attributes for user using `user.Entry`
 		buff := bytes.NewBuffer(nil)
-		fmt.Fprintf(buff, "DN: %s\n", user.Entry.DN)
-		for _, attr := range user.Entry.Attributes {
-			fmt.Fprintf(buff, "%s: %s\n", attr.Name, attr.Values)
+		if user.Entry != nil {
+			fmt.Fprintf(buff, "DN: %s\n", user.Entry.DN)
+			for _, attr := range user.Entry.Attributes {
+				fmt.Fprintf(buff, "%s: %s\n", attr.Name, attr.Values)
+			}
+		} else {
+			buff.WriteString("Disable DropLDAPEntry option to see raw LDAP record data")
 		}
 		c.HTML(http.StatusOK, "profile.html", gin.H{
 			"user":    user,

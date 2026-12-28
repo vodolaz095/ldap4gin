@@ -337,10 +337,19 @@ func (a *Authenticator) Authorize(c *gin.Context, username, password string) (er
 	if a.Options.TTL > 0 {
 		user.ExpiresAt = time.Now().Add(a.Options.TTL)
 	}
+	if a.Options.DropLDAPEntry {
+		user.Entry = nil
+	}
 	session.Set(SessionKeyName, user)
-	span.AddEvent("user authorized properly")
+	span.AddEvent("user is extracted from LDAP, preparing to save session")
 	err = session.Save()
-	return
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return
+	}
+	span.AddEvent("session is saved")
+	return err
 }
 
 // Extract extracts users profile from session

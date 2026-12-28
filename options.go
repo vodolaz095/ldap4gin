@@ -54,4 +54,8 @@ type Options struct {
 
 	// LogDebugFunc is called to log debug events
 	LogDebugFunc LogDebugFunc
+
+	// DropLDAPEntry removes *ldap.Entry from users profile since it can exceed 4096 byte limit
+	// for secured cookie session storage.
+	DropLDAPEntry bool
 }

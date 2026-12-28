@@ -128,7 +128,13 @@
       </tr>
       <tr>
         <td>Location</td>
-        <td>{{.user.Entry.GetAttributeValue "l"}}</td>
+        <td>
+        {{if .user.Entry}}
+          {{.user.Entry.GetAttributeValue "l"}}
+        {{else}}
+          Disable DropLDAPEntry option to see raw LDAP record data
+        {{end}}
+        </td>
       </tr>
     </table>
   </div>
