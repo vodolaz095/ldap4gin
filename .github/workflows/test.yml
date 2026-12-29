@@ -23,12 +23,12 @@ jobs:
           LDAP_READONLY_USER: "true"
           LDAP_READONLY_USER_USERNAME: "readonly"
           LDAP_READONLY_USER_PASSWORD: "readonly"
+          LDAP_SEED_INTERNAL_LDIF_PATH: "/container/service/slapd/assets/config/bootstrap/ldif/custom"
         options: >-
           --health-cmd "ldapwhoami -Y EXTERNAL -H ldapi:///*"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-          --copy-service
         volumes:
           - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/custom
     steps:
