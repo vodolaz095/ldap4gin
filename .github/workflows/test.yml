@@ -29,7 +29,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
         volumes:
-          - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/custom
+          # - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/custom
+          - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/
     steps:
     - uses: actions/checkout@v4
 
