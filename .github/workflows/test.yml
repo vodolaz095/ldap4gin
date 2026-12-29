@@ -16,26 +16,6 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Start OpenLDAP in docker container
-      run: |
-        docker run -d --name ldap \
-          -p 389:389 \
-          -e LDAP_ORGANISATION="OldCity" \
-          -e LDAP_DOMAIN="vodolaz095.ru" \
-          -e LDAP_ADMIN_PASSWORD="someRandomPasswordToMakeHackersSad22223338888" \
-          -e LDAP_READONLY_USER=true \
-          -e LDAP_READONLY_USER_USERNAME=readonly \
-          -e LDAP_READONLY_USER_PASSWORD=readonly \
-          -v ${{ github.workspace }}/tests:/container/service/slapd/assets/config/bootstrap/ldif/custom \
-          osixia/openldap:1.4.0 --copy-service
-
-    - name: Wait for LDAP
-      run: |
-        for i in $(seq 1 30); do
-          docker exec ldap ldapwhoami -Y EXTERNAL -H ldapi:/// && break
-          sleep 2
-        done
-
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
@@ -55,6 +35,26 @@ jobs:
       uses: dominikh/staticcheck-action@v1
       with:
         version: "latest"
+
+    - name: Start OpenLDAP in docker container
+      run: |
+        docker run -d --name ldap \
+          -p 389:389 \
+          -e LDAP_ORGANISATION="OldCity" \
+          -e LDAP_DOMAIN="vodolaz095.ru" \
+          -e LDAP_ADMIN_PASSWORD="someRandomPasswordToMakeHackersSad22223338888" \
+          -e LDAP_READONLY_USER=true \
+          -e LDAP_READONLY_USER_USERNAME=readonly \
+          -e LDAP_READONLY_USER_PASSWORD=readonly \
+          -v ${{ github.workspace }}/tests:/container/service/slapd/assets/config/bootstrap/ldif/custom \
+          osixia/openldap:1.4.0 --copy-service
+
+    - name: Wait for LDAP
+      run: |
+        for i in $(seq 1 30); do
+          docker exec ldap ldapwhoami -Y EXTERNAL -H ldapi:/// && break
+          sleep 2
+        done
 
     - name: run unit test
       run: go test -v -json ./... | tparse -all -smallscreen
