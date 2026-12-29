@@ -28,9 +28,9 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+          --copy-service
         volumes:
-          # - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/custom
-          - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/
+          - ./tests:/container/service/slapd/assets/config/bootstrap/ldif/custom
     steps:
     - uses: actions/checkout@v4
 
