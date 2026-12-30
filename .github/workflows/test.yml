@@ -25,18 +25,22 @@ jobs:
     - name: install govulncheck utility
       run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
-    - name: scan for vulnerable packages
-      run: make vuln
-
     - name: install tparse utility
       run: go install github.com/mfridman/tparse@latest
 
-    - name: run static check
-      uses: dominikh/staticcheck-action@v1
-      with:
-        version: "latest"
+    - name: install staticcheck
+      run: go install honnef.co/go/tools/cmd/staticcheck@latest
 
-    - name: start OpenLDAP in docker container
+    - name: run static check
+      run: make staticcheck
+
+    - name: scan for vulnerable packages
+      run: make vuln
+
+    - name: run lint tools
+      run: make lint
+
+    - name: start OpenLDAP in docker container seeded with test users
       run: |
         docker run -d --name ldap \
           -p 389:389 \
