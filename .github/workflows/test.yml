@@ -1,0 +1,71 @@
+# This workflow will build a golang project
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
+
+name: Go
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.27.5'
+        cache-dependency-path: go.sum
+
+    - name: install govulncheck utility
+      run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+    - name: install tparse utility
+      run: go install github.com/mfridman/tparse@latest
+
+    - name: install staticcheck
+      run: go install honnef.co/go/tools/cmd/staticcheck@latest
+
+    - name: install golint
+      run: go install golang.org/x/lint/golint@latest
+
+    - name: run static check
+      run: make staticcheck
+
+    - name: scan for vulnerable packages
+      run: make vuln
+
+    - name: run lint tools
+      run: make lint
+
+    - name: start OpenLDAP in docker container seeded with test users
+      run: |
+        docker run -d --name ldap \
+          -p 389:389 \
+          -e LDAP_ORGANISATION="OldCity" \
+          -e LDAP_DOMAIN="vodolaz095.ru" \
+          -e LDAP_ADMIN_PASSWORD="someRandomPasswordToMakeHackersSad22223338888" \
+          -e LDAP_READONLY_USER=true \
+          -e LDAP_READONLY_USER_USERNAME=readonly \
+          -e LDAP_READONLY_USER_PASSWORD=readonly \
+          -v ${{ github.workspace }}/tests:/container/service/slapd/assets/config/bootstrap/ldif/custom \
+          osixia/openldap:1.4.0 --copy-service
+
+    - name: wait for LDAP to be started
+      run: |
+        for i in $(seq 1 30); do
+          docker exec ldap ldapwhoami -Y EXTERNAL -H ldapi:/// && break
+          sleep 2
+        done
+
+    - name: run unit test
+      run: go test -cover -json ./... | tparse -all -smallscreen -progress
+      env:
+        TEST_LDAP_USERNAME: "user1"
+        TEST_LDAP_PASSWORD: "test321"
+        TEST_LDAP_URL: "ldap://localhost:389"

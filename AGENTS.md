@@ -40,7 +40,9 @@ make vuln
 
 ## Code Organization
 
-- `authenticator.go`: Main implementation of the `Authenticator` struct and its methods (`Authorize`, `Extract`, `Logout`, `Close`)
+- `authenticator.go`: Main implementation of the `Authenticator` struct and its methods (`Logout`, `Close`)
+- `authenticator_authorize.go`: Implementation of the `Authenticator` struct method `Authorize`
+- `authenticator_extract.go.go`: Implementation of the `Authenticator` struct method `Extract`
 - `options.go`: Configuration options for the authenticator
 - `new.go`: Constructor function `New()` for creating an `Authenticator` instance
 - `ping.go`: Connection management and health checking (`Ping`, `redial`)
@@ -102,6 +104,7 @@ The `Options` struct in `options.go` controls behavior:
 - `ExtractGroups`: Whether to extract group memberships
 - `GroupsOU`: Organizational unit containing groups
 - `LogDebugFunc`: Custom debug logging function
+- `DropLDAPEntry`: Removes *ldap.Entry from users profile since it can exceed 4096 byte limit for secured cookie session storage.
 
 ### Session Management
 

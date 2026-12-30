@@ -14,6 +14,7 @@ services:
 
   ldap:
     image: osixia/openldap:1.4.0
+    command: "--copy-service"
     environment:
       LDAP_ORGANISATION: "OldCity"
       LDAP_DOMAIN: "vodolaz095.ru"
@@ -27,7 +28,7 @@ services:
       - type: bind
         source: ./tests/
         target: /container/service/slapd/assets/config/bootstrap/ldif/custom/
-        read_only: true
+        read_only: false
         bind:
           selinux: Z
     ports:

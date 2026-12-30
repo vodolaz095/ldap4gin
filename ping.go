@@ -4,13 +4,12 @@ import (
 	"context"
 
 	"github.com/go-ldap/ldap/v3"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
 func (a *Authenticator) redial(initialCtx context.Context) (err error) {
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.redial",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.redial",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()
@@ -39,21 +38,19 @@ func (a *Authenticator) redial(initialCtx context.Context) (err error) {
 
 // Ping ensures connection to ldap server is responding
 func (a *Authenticator) Ping(initialCtx context.Context) (err error) {
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.ping",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.ping",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()
 
 	if a.LDAPConn == nil {
 		a.debug(ctx, "connection is not initialized")
-		span.AddEvent("connection is not initialized")
 		err = a.redial(ctx)
 		if err != nil {
 			return err
 		}
 	} else {
 		a.debug(ctx, "ldap connection is active")
-		span.AddEvent("ldap connection is active")
 	}
 	result, err := a.LDAPConn.WhoAmI(nil)
 	if err != nil {
@@ -68,6 +65,6 @@ func (a *Authenticator) Ping(initialCtx context.Context) (err error) {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	span.AddEvent("whoami is " + result.AuthzID)
+	a.debug(ctx, "whoami is %s", result.AuthzID)
 	return nil
 }

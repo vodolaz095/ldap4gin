@@ -61,8 +61,8 @@ func main() {
 	r := gin.Default()
 	r.LoadHTMLGlob("views/*")
 	r.Use(otelgin.Middleware("ldap4gin_example_gin_router",
-		otelgin.WithSpanNameFormatter(func(r *http.Request) string {
-			return r.Method + " " + r.URL.Path
+		otelgin.WithSpanNameFormatter(func(c *gin.Context) string {
+			return c.Request.Method + " " + c.Request.URL.Path
 		})))
 
 	// configuring options used to connect to LDAP database

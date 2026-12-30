@@ -14,7 +14,7 @@ import (
 type User struct {
 	// General
 	DN  string // dn: uid=sveta,ou=people,dc=vodolaz095,dc=life
-	UID string //uid: sveta
+	UID string // uid: sveta
 
 	// Names
 	GivenName  string // `givenname` - Svetlana
@@ -35,13 +35,14 @@ type User struct {
 	// Linux specific
 	UIDNumber     uint64 // uidnumber 1000
 	GIDNumber     uint64 // gidnumber 1000
-	HomeDirectory string // homedirectory: /home/sveta
+	HomeDirectory string // homedirectory - /home/sveta
 	LoginShell    string // loginshell - /bin/bash
 
 	// groups
 	Groups []Group
 
-	// Raw entry extracted from LDAP
+	// Entry is raw entry extracted from LDAP, sometimes it can exceed 4096 byte limit
+	// for secured cookie session storage. In this case, Options.DropLDAPEntry can be used.
 	Entry     *ldap.Entry
 	ExpiresAt time.Time
 }
@@ -85,7 +86,7 @@ func (u *User) PrintGroups() string {
 	return strings.Join(out, ",")
 }
 
-// String returns pretty print repserentation for user
+// String returns pretty print representation for user
 func (u *User) String() string {
 	return u.CommonName + "(" + u.DN + ")"
 }

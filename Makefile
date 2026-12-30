@@ -1,6 +1,11 @@
+tools:
+	which staticcheck # go install honnef.co/go/tools/cmd/staticcheck@latest
+	which golint # go install golang.org/x/lint/golint@latest
+	which govulncheck # go install golang.org/x/vuln/cmd/govulncheck@latest
+	which tparse # go install github.com/mfridman/tparse@latest
+
 golint:
-	# installing golint code quality tools and checking, if it can be started
-	cd ~ && go get -u golang.org/x/lint/golint
+	which golint
 	golint
 
 # https://go.dev/blog/govulncheck
@@ -21,6 +26,12 @@ deps:
 	go mod verify # ensure dependencies are present
 	go mod tidy # ensure go.mod is sane
 
+
+staticcheck:
+	# go install honnef.co/go/tools/cmd/staticcheck@latest
+	staticcheck ./...
+
+
 start: run
 
 run:
@@ -32,9 +43,8 @@ lint:
 	gofmt  -w=true -s=true -l=true ./
 	golint ./...
 	go vet ./...
-	staticcheck ./...
 
-check: lint
+check: tools lint vuln staticcheck
 	go test -v ./...
 
 clean:
