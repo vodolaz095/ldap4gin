@@ -33,7 +33,6 @@ func (a *Authenticator) Extract(c *gin.Context) (user *User, err error) {
 			err = fmt.Errorf("unknown type")
 			return
 		}
-		a.debug(c.Request.Context(), "User extracted from session")
 		a.debug(c.Request.Context(),
 			"user %s is extracted from session of %v using %s",
 			user.UID, c.ClientIP(), c.GetHeader("User-Agent"))
