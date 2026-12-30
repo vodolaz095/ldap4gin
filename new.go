@@ -33,6 +33,6 @@ func New(opts *Options) (a *Authenticator, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("error binding to ldap: %w", err)
 	}
-	a.debug(ctx, "Bound as %s", a.Options.ReadonlyDN)
+	a.debug(ctx, "bound as %s", a.Options.ReadonlyDN)
 	return a, nil
 }

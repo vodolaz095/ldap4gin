@@ -19,7 +19,7 @@ func (a *Authenticator) Authorize(c *gin.Context, username, password string) (er
 	span := trace.SpanFromContext(c.Request.Context())
 	session := sessions.Default(c)
 	span.SetAttributes(attribute.String("username.raw", username))
-	a.debug(c.Request.Context(), "Binding to ldap...")
+	a.debug(c.Request.Context(), "binding to LDAP...")
 	user, err := a.bindAsUser(c.Request.Context(), username, password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
@@ -33,7 +33,7 @@ func (a *Authenticator) Authorize(c *gin.Context, username, password string) (er
 	a.debug(c.Request.Context(), "credentials accepted")
 	span.SetAttributes(semconv.UserID(user.DN))
 	if a.Options.ExtractGroups {
-		a.debug(c.Request.Context(), "Loading groups...")
+		a.debug(c.Request.Context(), "loading groups...")
 		err = a.attachGroups(c.Request.Context(), user)
 		if err != nil {
 			span.RecordError(err)

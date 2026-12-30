@@ -46,7 +46,7 @@ func (a *Authenticator) Extract(c *gin.Context) (user *User, err error) {
 			if err != nil {
 				return
 			}
-			a.debug(c.Request.Context(), "User session is reloaded")
+			a.debug(c.Request.Context(), "user session is reloaded")
 			user.ExpiresAt = time.Now().Add(a.Options.TTL)
 		} else {
 			a.debug(c.Request.Context(), "user's profile %s is valid until %s for %s",

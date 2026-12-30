@@ -208,8 +208,8 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 			Name:        res.Entries[i].GetAttributeValue("cn"),
 			Description: res.Entries[i].GetAttributeValue("description"),
 		}
-		a.debug(ctx, "user %s is member of %s %s %s",
-			groups[i].GID, groups[i].Name, groups[i].Description, user.UID)
+		a.debug(ctx, "user %s is member of group with GID=%s Name=%q Description=%q",
+			user.UID, groups[i].GID, groups[i].Name, groups[i].Description)
 	}
 	a.debug(ctx, "groups parsed and attached")
 	user.Groups = groups
@@ -237,7 +237,7 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 		return
 	}
 	if a.currentBind != a.Options.ReadonlyDN {
-		a.debug(ctx, "Rebinding as readonly...")
+		a.debug(ctx, "rebinding as readonly...")
 		err = a.LDAPConn.Bind(a.Options.ReadonlyDN, a.Options.ReadonlyPasswd)
 		if err != nil {
 			span.RecordError(err)
@@ -246,7 +246,7 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 		}
 		a.currentBind = a.Options.ReadonlyDN
 	}
-	a.debug(ctx, "Searching user profile")
+	a.debug(ctx, "searching user profile")
 	searchRequest := ldap.NewSearchRequest(
 		user.DN,                           // base DN
 		ldap.ScopeBaseObject,              // scope
