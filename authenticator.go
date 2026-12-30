@@ -293,7 +293,6 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 			return
 		}
 	}
-	a.debug(ctx, "user profile is reloaded from ldap")
 	a.debug(ctx, "user %s profile is reloaded from ldap", user.UID)
 	return
 }

@@ -45,14 +45,12 @@ func (a *Authenticator) Ping(initialCtx context.Context) (err error) {
 
 	if a.LDAPConn == nil {
 		a.debug(ctx, "connection is not initialized")
-		span.AddEvent("connection is not initialized")
 		err = a.redial(ctx)
 		if err != nil {
 			return err
 		}
 	} else {
 		a.debug(ctx, "ldap connection is active")
-		span.AddEvent("ldap connection is active")
 	}
 	result, err := a.LDAPConn.WhoAmI(nil)
 	if err != nil {
@@ -67,6 +65,6 @@ func (a *Authenticator) Ping(initialCtx context.Context) (err error) {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	span.AddEvent("whoami is " + result.AuthzID)
+	a.debug(ctx, "whoami is %s", result.AuthzID)
 	return nil
 }
