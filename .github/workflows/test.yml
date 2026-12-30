@@ -36,7 +36,7 @@ jobs:
       with:
         version: "latest"
 
-    - name: Start OpenLDAP in docker container
+    - name: start OpenLDAP in docker container
       run: |
         docker run -d --name ldap \
           -p 389:389 \
@@ -49,7 +49,7 @@ jobs:
           -v ${{ github.workspace }}/tests:/container/service/slapd/assets/config/bootstrap/ldif/custom \
           osixia/openldap:1.4.0 --copy-service
 
-    - name: Wait for LDAP
+    - name: wait for LDAP to be started
       run: |
         for i in $(seq 1 30); do
           docker exec ldap ldapwhoami -Y EXTERNAL -H ldapi:/// && break
