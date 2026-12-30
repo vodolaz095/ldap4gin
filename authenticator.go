@@ -2,7 +2,6 @@ package ldap4gin
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -12,10 +11,9 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/go-ldap/ldap/v3"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	semconv "go.opentelemetry.io/otel/semconv/v1.17.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -60,21 +58,24 @@ type Authenticator struct {
 	currentBind string
 	mu          *sync.Mutex
 	fields      []string
+	tracer      trace.Tracer
 }
 
 func (a *Authenticator) debug(ctx context.Context, format string, data ...any) {
+	span := trace.SpanFromContext(ctx)
+	span.AddEvent(fmt.Sprintf(format, data...))
 	if a.Options.Debug {
 		a.LogDebugFunc(ctx, format, data...)
 	}
 }
 
 func (a *Authenticator) bindAsUser(initialCtx context.Context, username, password string) (user *User, err error) {
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.bindAsUser",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.bindAsUser",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()
 	if !usernameRegexp.MatchString(username) {
-		span.AddEvent("username malformed")
+		a.debug(ctx, "username malformed")
 		err = ErrMalformed
 		return
 	}
@@ -84,12 +85,12 @@ func (a *Authenticator) bindAsUser(initialCtx context.Context, username, passwor
 	}
 	dn := fmt.Sprintf(a.Options.UserBaseTpl, username)
 	span.SetAttributes(attribute.String("bind.dn", dn))
-	span.AddEvent("preparing to bind as target user...")
+	a.debug(ctx, "preparing to bind as target user...")
 	err = a.LDAPConn.Bind(dn, password)
 	if err != nil {
 		// wrong credentials
 		if ldap.IsErrorWithCode(err, ldap.LDAPResultInvalidCredentials) {
-			span.AddEvent("invalid credentials")
+			a.debug(ctx, "invalid credentials")
 			err = ErrInvalidCredentials
 			return
 		}
@@ -100,7 +101,6 @@ func (a *Authenticator) bindAsUser(initialCtx context.Context, username, passwor
 	}
 	a.currentBind = dn
 	a.debug(ctx, "bind succeeded as %s", dn)
-	span.AddEvent("bind succeeded")
 
 	// Search info about given username
 	timeout := timeOut(ctx)
@@ -126,17 +126,14 @@ func (a *Authenticator) bindAsUser(initialCtx context.Context, username, passwor
 	}
 	if len(res.Entries) == 0 {
 		a.debug(ctx, "no user profile found for %s", username)
-		span.AddEvent("no user profile found")
 		err = ErrNotFound
 		return
 	}
 	if len(res.Entries) > 1 {
 		a.debug(ctx, "multiple user profile found for %s", username)
-		span.AddEvent("multiple accounts found")
 		err = ErrMultipleAccount
 		return
 	}
-	span.AddEvent("user's profile found")
 	a.debug(ctx, "user's profile found for %s", username)
 	user, err = loadUserFromEntry(res.Entries[0])
 	return
@@ -155,13 +152,12 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 		err = fmt.Errorf("readonlyPassword password is not set")
 		return
 	}
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").
-		Start(initialCtx, "ldap4gin:attachGroups",
-			trace.WithSpanKind(trace.SpanKindClient),
-		)
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin:attachGroups",
+		trace.WithSpanKind(trace.SpanKindClient),
+	)
 	defer span.End()
 	span.SetAttributes(attribute.String("bind.readonly_dn", a.Options.ReadonlyDN))
-	span.SetAttributes(semconv.EnduserID(user.DN))
+	span.SetAttributes(semconv.UserID(user.DN))
 	err = a.Ping(ctx)
 	if err != nil {
 		span.RecordError(err)
@@ -170,11 +166,10 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 	}
 	if a.currentBind != a.Options.ReadonlyDN {
 		a.debug(ctx, "Rebinding as readonly...")
-		span.AddEvent("Rebinding as readonly...")
 		err = a.LDAPConn.Bind(a.Options.ReadonlyDN, a.Options.ReadonlyPasswd)
 		if err != nil {
 			if ldap.IsErrorWithCode(err, ldap.LDAPResultInvalidCredentials) {
-				span.AddEvent("invalid credentials for readonly user")
+				a.debug(ctx, "invalid credentials for readonly user")
 				err = ErrReadonlyWrongCredentials
 				return
 			}
@@ -184,7 +179,7 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 		}
 		a.currentBind = a.Options.ReadonlyDN
 	}
-	span.AddEvent("bound properly as readonly")
+	a.debug(ctx, "bound properly as readonly")
 	searchGroupsRequest := ldap.NewSearchRequest(
 		a.Options.GroupsOU,     // base DN
 		ldap.ScopeWholeSubtree, // scope
@@ -202,7 +197,7 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 		span.SetStatus(codes.Error, err.Error())
 		return
 	}
-	span.AddEvent("groups found")
+	a.debug(ctx, "groups found")
 	if a.Options.Debug {
 		res.PrettyPrint(2)
 	}
@@ -216,9 +211,9 @@ func (a *Authenticator) attachGroups(initialCtx context.Context, user *User) (er
 		a.debug(ctx, "user %s is member of %s %s %s",
 			groups[i].GID, groups[i].Name, groups[i].Description, user.UID)
 	}
-	span.AddEvent("groups parsed and attached")
+	a.debug(ctx, "groups parsed and attached")
 	user.Groups = groups
-	span.SetAttributes(semconv.EnduserRole(user.PrintGroups()))
+	span.SetAttributes(semconv.UserRoles(user.PrintGroups()))
 	return
 }
 
@@ -231,7 +226,7 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 		err = fmt.Errorf("readonlyPassword password is not set")
 		return
 	}
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.reload",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.reload",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()
@@ -243,7 +238,6 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 	}
 	if a.currentBind != a.Options.ReadonlyDN {
 		a.debug(ctx, "Rebinding as readonly...")
-		span.AddEvent("Rebinding as readonly...")
 		err = a.LDAPConn.Bind(a.Options.ReadonlyDN, a.Options.ReadonlyPasswd)
 		if err != nil {
 			span.RecordError(err)
@@ -252,7 +246,7 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 		}
 		a.currentBind = a.Options.ReadonlyDN
 	}
-	span.AddEvent("Searching user profile")
+	a.debug(ctx, "Searching user profile")
 	searchRequest := ldap.NewSearchRequest(
 		user.DN,                           // base DN
 		ldap.ScopeBaseObject,              // scope
@@ -281,7 +275,7 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 		err = ErrMultipleAccount
 		return
 	}
-	span.AddEvent("user profile is found")
+	a.debug(ctx, "user profile is found")
 	user, err = loadUserFromEntry(res.Entries[0])
 	if err != nil {
 		return
@@ -299,115 +293,8 @@ func (a *Authenticator) reload(initialCtx context.Context, user *User) (err erro
 			return
 		}
 	}
-	span.AddEvent("user profile is reloaded from ldap")
+	a.debug(ctx, "user profile is reloaded from ldap")
 	a.debug(ctx, "user %s profile is reloaded from ldap", user.UID)
-	return
-}
-
-// Authorize tries to find user in ldap database, check his/her password via `bind` and populate session, if password matches
-func (a *Authenticator) Authorize(c *gin.Context, username, password string) (err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	span := trace.SpanFromContext(c.Request.Context())
-	session := sessions.Default(c)
-	span.SetAttributes(attribute.String("username.raw", username))
-	span.AddEvent("Binding to ldap...")
-	user, err := a.bindAsUser(c.Request.Context(), username, password)
-	if err != nil {
-		if errors.Is(err, ErrInvalidCredentials) {
-			span.AddEvent("wrong credentials")
-		} else {
-			span.SetStatus(codes.Error, err.Error())
-			span.RecordError(err)
-		}
-		return
-	}
-	span.AddEvent("credentials accepted")
-	span.SetAttributes(semconv.EnduserID(user.DN))
-	if a.Options.ExtractGroups {
-		span.AddEvent("Loading groups...")
-		err = a.attachGroups(c.Request.Context(), user)
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			return
-		}
-		span.SetAttributes(semconv.EnduserRole(user.PrintGroups()))
-	}
-	if a.Options.TTL > 0 {
-		user.ExpiresAt = time.Now().Add(a.Options.TTL)
-	}
-	if a.Options.DropLDAPEntry {
-		user.Entry = nil
-	}
-	session.Set(SessionKeyName, user)
-	span.AddEvent("user is extracted from LDAP, preparing to save session")
-	err = session.Save()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		return
-	}
-	span.AddEvent("session is saved")
-	return err
-}
-
-// Extract extracts users profile from session
-func (a *Authenticator) Extract(c *gin.Context) (user *User, err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	span := trace.SpanFromContext(c.Request.Context())
-	userFromMeta, found := c.Get(MetadataKeyName)
-	if found {
-		span.AddEvent("user profile extracted from metadata")
-		return userFromMeta.(*User), nil
-	}
-	span.AddEvent("extracting user profile from session")
-	session := sessions.Default(c)
-	ui := session.Get(SessionKeyName)
-	if ui != nil {
-		switch raw := ui.(type) {
-		case User:
-			user = &raw
-		case *User:
-			user = raw
-		default:
-			err = fmt.Errorf("unknown type")
-			return
-		}
-		span.AddEvent("User extracted from session")
-		a.debug(c.Request.Context(),
-			"user %s is extracted from session of %v using %s",
-			user.UID, c.ClientIP(), c.GetHeader("User-Agent"))
-
-		if user.Expired() {
-			span.AddEvent("User session expired")
-			a.debug(c.Request.Context(), "user's profile %s expired on %s %s ago, refreshing...",
-				user.UID, user.ExpiresAt.Format(time.Stamp),
-				time.Since(user.ExpiresAt).String(),
-			)
-			err = a.reload(c.Request.Context(), user)
-			if err != nil {
-				return
-			}
-			span.AddEvent("User session is reloaded")
-			user.ExpiresAt = time.Now().Add(a.Options.TTL)
-		} else {
-			span.AddEvent("User session is valid")
-			a.debug(c.Request.Context(), "user's profile %s is valid until %s for %s",
-				user.UID, user.ExpiresAt.Format(time.Stamp),
-				time.Until(user.ExpiresAt).String(),
-			)
-		}
-		span.SetAttributes(semconv.EnduserID(user.DN))
-		span.SetAttributes(semconv.EnduserRole(user.PrintGroups()))
-		session.Set(SessionKeyName, *user)
-		c.Set(MetadataKeyName, user)
-		err = session.Save()
-	} else {
-		span.AddEvent("user session is not found")
-		err = ErrUnauthorized
-	}
 	return
 }
 

@@ -4,13 +4,12 @@ import (
 	"context"
 
 	"github.com/go-ldap/ldap/v3"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
 func (a *Authenticator) redial(initialCtx context.Context) (err error) {
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.redial",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.redial",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()
@@ -39,7 +38,7 @@ func (a *Authenticator) redial(initialCtx context.Context) (err error) {
 
 // Ping ensures connection to ldap server is responding
 func (a *Authenticator) Ping(initialCtx context.Context) (err error) {
-	ctx, span := otel.Tracer("github.com/vodolaz095/ldap4gin").Start(initialCtx, "ldap4gin.ping",
+	ctx, span := a.tracer.Start(initialCtx, "ldap4gin.ping",
 		trace.WithSpanKind(trace.SpanKindClient),
 	)
 	defer span.End()

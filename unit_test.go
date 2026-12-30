@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var authenticator *Authenticator
@@ -37,25 +39,20 @@ func TestEnvironment(t *testing.T) {
 	assert.NotEmpty(t, connectionString, "test password is not set")
 }
 
-func TestNewFailEmpty(t *testing.T) {
-	t.Skip("todo")
+func TestNewFailDnsFailedWithoutReadonlyBind(t *testing.T) {
 	_, err := New(&Options{
 		Debug:            true,
 		ConnectionString: "ldap://there.is.no.ldap.example.org:389",
 		UserBaseTpl:      "uid=%s,ou=people,dc=vodolaz095,dc=ru",
 		ExtraFields:      []string{"l"}, // get location too
 	})
-	if err != nil {
-		if strings.Contains(err.Error(), "LDAP Result Code 200 \"Network Error\": dial tcp: lookup there.is.no.ldap.example.org: no such host") {
-			return
-		}
-		t.Error(err)
-	}
-	t.Errorf("we connected to non existent ldap?")
+	require.Error(t, err)
+	var dnsErr *net.DNSError
+	require.ErrorAs(t, err, &dnsErr)
+	require.Equal(t, "there.is.no.ldap.example.org", dnsErr.Name)
 }
 
-func TestNewFailNetworkError(t *testing.T) {
-	t.Skip("todo")
+func TestNewFailDnsFailedWithReadonlyBind(t *testing.T) {
 	_, err := New(&Options{
 		Debug:            true,
 		ConnectionString: "ldap://there.is.no.ldap.example.org:389",
@@ -64,13 +61,10 @@ func TestNewFailNetworkError(t *testing.T) {
 		ReadonlyDN:       "cn=readonly,dc=vodolaz095,dc=ru",
 		ReadonlyPasswd:   "readonly",
 	})
-	if err != nil {
-		if strings.Contains(err.Error(), "LDAP Result Code 200 \"Network Error\"") {
-			return
-		}
-		t.Error(err)
-	}
-	t.Errorf("we connected to non existent ldap?")
+	require.Error(t, err)
+	var dnsErr *net.DNSError
+	require.ErrorAs(t, err, &dnsErr)
+	require.Equal(t, "there.is.no.ldap.example.org", dnsErr.Name)
 }
 
 func TestNewSuccess(t *testing.T) {
@@ -171,7 +165,7 @@ func TestUnauthorized(t *testing.T) {
 		"GET",
 		"http://russian.rt.com/",
 		nil,
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)
 	resp := w.Result()
@@ -187,7 +181,7 @@ func TestAuthenticator_Authorize_fail(t *testing.T) {
 		"POST",
 		"http://russian.rt.com/login",
 		strings.NewReader(data.Encode()),
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(data.Encode())))
 	w := httptest.NewRecorder()
@@ -205,7 +199,7 @@ func TestAuthenticator_Authorize_malformed1(t *testing.T) {
 		"POST",
 		"http://russian.rt.com/login",
 		strings.NewReader(data.Encode()),
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(data.Encode())))
 	w := httptest.NewRecorder()
@@ -223,7 +217,7 @@ func TestAuthenticator_Authorize_malformed2(t *testing.T) {
 		"POST",
 		"http://russian.rt.com/login",
 		strings.NewReader(data.Encode()),
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(data.Encode())))
 	w := httptest.NewRecorder()
@@ -243,7 +237,7 @@ func TestAuthenticator_Authorize_pass(t *testing.T) {
 		"POST",
 		"http://russian.rt.com/login",
 		strings.NewReader(data.Encode()),
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Add("Content-Length", strconv.Itoa(len(data.Encode())))
 	w := httptest.NewRecorder()
@@ -267,7 +261,7 @@ func TestAuthenticator_Extract_pass(t *testing.T) {
 		"GET",
 		"http://russian.rt.com/",
 		nil,
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.AddCookie(testSessionCookie)
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)
@@ -291,7 +285,7 @@ func TestAuthenticator_Logout(t *testing.T) {
 		"GET",
 		"http://russian.rt.com/logout",
 		nil,
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.AddCookie(testSessionCookie)
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)
@@ -315,7 +309,7 @@ func TestAuthenticator_Extract_fail(t *testing.T) {
 		"GET",
 		"http://russian.rt.com/",
 		nil,
-	) // GIN engine should ignore HOSTNAME in header, so its ok if i provide it here
+	) // GIN engine should ignore HOSTNAME in header, so it's ok if i provide it here
 	req.AddCookie(testSessionCookie)
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, req)
