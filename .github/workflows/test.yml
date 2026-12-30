@@ -64,7 +64,7 @@ jobs:
         done
 
     - name: run unit test
-      run: go test -v -json ./... | tparse -all -smallscreen
+      run: go test -cover -json ./... | tparse -all -smallscreen -progress
       env:
         TEST_LDAP_USERNAME: "user1"
         TEST_LDAP_PASSWORD: "test321"
